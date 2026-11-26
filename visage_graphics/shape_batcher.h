@@ -119,14 +119,71 @@ namespace visage {
     return results;
   }
 
+  // Indices are 16 bit, so one draw can address at most this many quads; a longer batch is submitted in pieces
+  // (before, the indices wrapped and the whole batch drew garbage or nothing).
+  static constexpr int kMaxQuadsPerDraw = 65536 / kVerticesPerQuad;
+
+  struct QuadCursor {
+    size_t batch = 0, shape = 0, rect = 0;
+  };
+
+  // Fills num_quads quads from the cursor onwards, in draw order (the order setupQuads uses), and advances it.
+  template<typename T>
+  bool fillQuads(const BatchVector<T>& batches, QuadCursor& cursor, typename T::Vertex* vertices, int num_quads) {
+    bool radial_gradient = false;
+    const int end = num_quads * kVerticesPerQuad;
+    int vertex_index = 0;
+    while (cursor.batch < batches.size() && vertex_index < end) {
+      const auto& batch = batches[cursor.batch];
+      if (cursor.shape >= batch.shapes->size()) {
+        ++cursor.batch;
+        cursor.shape = 0;
+        cursor.rect = 0;
+        continue;
+      }
+      const T& shape = (*batch.shapes)[cursor.shape];
+      if (cursor.rect >= batch.invalid_rects->size()) {
+        ++cursor.shape;
+        cursor.rect = 0;
+        continue;
+      }
+      const IBounds& invalid_rect = (*batch.invalid_rects)[cursor.rect++];
+      ClampBounds clamp = shape.clamp.clamp(invalid_rect.x() - batch.x, invalid_rect.y() - batch.y,
+                                            invalid_rect.width(), invalid_rect.height());
+      if (shape.totallyClamped(clamp))
+        continue;
+
+      clamp = clamp.withOffset(batch.x, batch.y);
+      setQuadPositions(vertices + vertex_index, shape, clamp, batch.x, batch.y);
+      shape.setVertexData(vertices + vertex_index);
+      radial_gradient = shape.radialGradient();
+      vertex_index += kVerticesPerQuad;
+    }
+    VISAGE_ASSERT(vertex_index == end);
+    return radial_gradient;
+  }
+
+  // prepare() sets the per-draw state (blend mode, textures, uniforms) again before each piece: bgfx clears it on
+  // submit.
+  template<typename T, typename Prepare>
+  static void submitBaseShapes(const BatchVector<T>& batches, Layer& layer, int submit_pass, Prepare prepare) {
+    int remaining = numShapes(batches);
+    QuadCursor cursor;
+    while (remaining > 0) {
+      const int num_quads = std::min(remaining, kMaxQuadsPerDraw);
+      auto* vertices = initQuadVertices<typename T::Vertex>(num_quads);
+      if (vertices == nullptr)
+        return;
+      const bool radial_gradient = fillQuads(batches, cursor, vertices, num_quads);
+      prepare();
+      submitShapes(layer, T::vertexShader(), T::fragmentShader(), radial_gradient, submit_pass);
+      remaining -= num_quads;
+    }
+  }
+
   template<typename T>
   static void submitBaseShapes(const BatchVector<T>& batches, BlendMode state, Layer& layer, int submit_pass) {
-    auto quads = setupQuads(batches);
-    if (quads.vertices == nullptr)
-      return;
-
-    setBlendMode(state);
-    submitShapes(layer, T::vertexShader(), T::fragmentShader(), quads.radial_gradient, submit_pass);
+    submitBaseShapes(batches, layer, submit_pass, [state] { setBlendMode(state); });
   }
 
   template<typename T>
@@ -137,41 +194,46 @@ namespace visage {
   template<>
   inline void submitShapes<PathFillWrapper>(const BatchVector<PathFillWrapper>& batches,
                                             BlendMode state, Layer& layer, int submit_pass) {
-    setBlendMode(state);
-    setPathDataUniform(batches);
-    submitBaseShapes(batches, state, layer, submit_pass);
+    submitBaseShapes(batches, layer, submit_pass, [&batches, state] {
+      setBlendMode(state);
+      setPathDataUniform(batches);
+    });
   }
 
   template<>
   inline void submitShapes<ImageWrapper>(const BatchVector<ImageWrapper>& batches, BlendMode state,
                                          Layer& layer, int submit_pass) {
-    setBlendMode(state);
-    setImageAtlasUniform(batches);
-    submitBaseShapes(batches, state, layer, submit_pass);
+    submitBaseShapes(batches, layer, submit_pass, [&batches, state] {
+      setBlendMode(state);
+      setImageAtlasUniform(batches);
+    });
   }
 
   template<>
   inline void submitShapes<GraphLineWrapper>(const BatchVector<GraphLineWrapper>& batches,
                                              BlendMode state, Layer& layer, int submit_pass) {
-    setBlendMode(state);
-    setGraphDataUniform(batches);
-    submitBaseShapes(batches, state, layer, submit_pass);
+    submitBaseShapes(batches, layer, submit_pass, [&batches, state] {
+      setBlendMode(state);
+      setGraphDataUniform(batches);
+    });
   }
 
   template<>
   inline void submitShapes<GraphFillWrapper>(const BatchVector<GraphFillWrapper>& batches,
                                              BlendMode state, Layer& layer, int submit_pass) {
-    setBlendMode(state);
-    setGraphDataUniform(batches);
-    submitBaseShapes(batches, state, layer, submit_pass);
+    submitBaseShapes(batches, layer, submit_pass, [&batches, state] {
+      setBlendMode(state);
+      setGraphDataUniform(batches);
+    });
   }
 
   template<>
   inline void submitShapes<HeatMapWrapper>(const BatchVector<HeatMapWrapper>& batches,
                                            BlendMode state, Layer& layer, int submit_pass) {
-    setBlendMode(state);
-    setHeatMapDataUniform(batches);
-    submitBaseShapes(batches, state, layer, submit_pass);
+    submitBaseShapes(batches, layer, submit_pass, [&batches, state] {
+      setBlendMode(state);
+      setHeatMapDataUniform(batches);
+    });
   }
 
   template<>
