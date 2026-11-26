@@ -230,6 +230,29 @@ namespace visage {
       addSegment(pixels(a_x), pixels(a_y), pixels(b_x), pixels(b_y), pixels(thickness), rounded);
     }
 
+    // One piece of a polyline whose joints are mitred: each end is cut hard along the half plane with the given
+    // outward normal angle (radians, y down). Give neighbouring pieces the same bisector (one's end normal is the
+    // other's start normal reversed) and they tile without seams or doubled alpha.
+    template<typename T1, typename T2, typename T3, typename T4, typename T5>
+    void joinedSegment(const T1& a_x, const T2& a_y, const T3& b_x, const T4& b_y, const T5& thickness,
+                       float start_normal_radians, float end_normal_radians) {
+      float ax = pixels(a_x), ay = pixels(a_y), bx = pixels(b_x), by = pixels(b_y), t = pixels(thickness);
+      if (t <= 0.0f)
+        return;
+
+      float x = std::min(ax, bx) - t;
+      float width = std::max(ax, bx) + t - x;
+      float y = std::min(ay, by) - t;
+      float height = std::max(ay, by) + t - y;
+      FlatSegment segment(state_.clamp, state_.brush, state_.x + x, state_.y + y, width, height,
+                          (2.0f * (ax - x) - width) / (width + 1.0f), (2.0f * (ay - y) - height) / (height + 1.0f),
+                          (2.0f * (bx - x) - width) / (width + 1.0f), (2.0f * (by - y) - height) / (height + 1.0f),
+                          t + 1.0f, 0.0f);
+      segment.start_angle = start_normal_radians;
+      segment.end_angle = end_normal_radians;
+      addShape(segment);
+    }
+
     template<typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7>
     void quadratic(const T1& a_x, const T2& a_y, const T3& b_x, const T4& b_y, const T5& c_x,
                    const T6& c_y, const T7& thickness) {
@@ -597,10 +620,13 @@ namespace visage {
       float y = std::min(a_y, b_y) - thickness;
       float height = std::max(a_y, b_y) + thickness - y;
 
-      float x1 = 2.0f * (a_x - x) / width - 1.0f;
-      float y1 = 2.0f * (a_y - y) / height - 1.0f;
-      float x2 = 2.0f * (b_x - x) / width - 1.0f;
-      float y2 = 2.0f * (b_y - y) / height - 1.0f;
+      // End points in the shader's coordinates. The vertex shader grows the quad by half a pixel on each side and
+      // the fragment shader scales coordinates by (size + 1), so normalising by size alone moved every end point
+      // outwards by up to half a pixel (pieces of a polyline overlapped at their joints).
+      float x1 = (2.0f * (a_x - x) - width) / (width + 1.0f);
+      float y1 = (2.0f * (a_y - y) - height) / (height + 1.0f);
+      float x2 = (2.0f * (b_x - x) - width) / (width + 1.0f);
+      float y2 = (2.0f * (b_y - y) - height) / (height + 1.0f);
 
       if (rounded) {
         addShape(RoundedSegment(state_.clamp, state_.brush, state_.x + x, state_.y + y, width,

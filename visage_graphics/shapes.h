@@ -326,6 +326,8 @@ namespace visage {
         vertices[v].value2 = a_y;
         vertices[v].value3 = b_x;
         vertices[v].value4 = b_y;
+        vertices[v].value5 = start_angle;
+        vertices[v].value6 = end_angle;
       }
     }
 
@@ -333,6 +335,10 @@ namespace visage {
     float a_y = 0.0f;
     float b_x = 0.0f;
     float b_y = 0.0f;
+    // Joined pieces of a polyline (pixel_width 0): each end is cut hard along the half plane whose outward normal has
+    // this angle, so neighbours cut on the same bisector tile with no seam, gap or overlap.
+    float start_angle = 0.0f;
+    float end_angle = 0.0f;
   };
 
   struct RoundedSegment : Primitive<ComplexShapeVertex> {
@@ -355,6 +361,8 @@ namespace visage {
         vertices[v].value2 = a_y;
         vertices[v].value3 = b_x;
         vertices[v].value4 = b_y;
+        vertices[v].value5 = start_angle;
+        vertices[v].value6 = end_angle;
       }
     }
 
@@ -362,6 +370,10 @@ namespace visage {
     float a_y = 0.0f;
     float b_x = 0.0f;
     float b_y = 0.0f;
+    // Joined pieces of a polyline (pixel_width 0): each end is cut hard along the half plane whose outward normal has
+    // this angle, so neighbours cut on the same bisector tile with no seam, gap or overlap.
+    float start_angle = 0.0f;
+    float end_angle = 0.0f;
   };
 
   struct Triangle : Primitive<ComplexShapeVertex> {

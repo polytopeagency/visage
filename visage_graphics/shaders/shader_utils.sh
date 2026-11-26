@@ -253,6 +253,20 @@ float flatSegment(vec2 coordinates, vec2 dimensions, vec2 point1, vec2 point2, f
   return 1.0 - smoothed(-2.0, 0.0, distance);
 }
 
+// A piece of a mitred polyline: the same cross section as flatSegment, ends cut hard on the half planes whose outward
+// normals have the angles in normal_angles (start, end), so pieces sharing a bisector tile exactly.
+float joinedSegment(vec2 coordinates, vec2 dimensions, vec2 point1, vec2 point2, float thickness, vec2 normal_angles, vec2 flip_mult) {
+  vec2 position = coordinates * dimensions;
+  vec2 a = point1 * dimensions;
+  vec2 b = point2 * dimensions;
+  vec2 direction = normalize(b - a);
+  float across = abs(dot(position - a, vec2(-direction.y, direction.x))) - thickness;
+  vec2 normal1 = vec2(cos(normal_angles.x), sin(normal_angles.x)) * flip_mult;
+  vec2 normal2 = vec2(cos(normal_angles.y), sin(normal_angles.y)) * flip_mult;
+  float inside = step(dot(position - a, normal1), 0.0) * step(dot(position - b, normal2), 0.0);
+  return (1.0 - smoothed(-2.0, 0.0, across)) * inside;
+}
+
 float arc(vec2 coordinates, vec2 middle_coords, vec2 curve_coords, float width, float thickness, float fade) {
   float distance = sdArc(coordinates * width, middle_coords, curve_coords, width - thickness, thickness * 0.5);
   return 1.0 - smoothed(-2.0, 0.0, (distance - thickness * 0.5) / fade);
