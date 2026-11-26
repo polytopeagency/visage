@@ -356,7 +356,9 @@ namespace visage {
 
     if (screenshot_requested_ && bgfx::isValid(frame_buffer_data_->read_back_handle)) {
       screenshot_requested_ = false;
-      bgfx::blit(submit_pass, frame_buffer_data_->read_back_handle, 0, 0,
+      // The copy must come after this pass's draws. bgfx runs a view's blits before its draws, so a blit in
+      // submit_pass copied the previous frame; the next view id runs after every draw of this one.
+      bgfx::blit(submit_pass + 1, frame_buffer_data_->read_back_handle, 0, 0,
                  bgfx::getTexture(frame_buffer_data_->handle), 0, 0, width_, height_);
 
       screenshot_.setDimensions(width_, height_);
