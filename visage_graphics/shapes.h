@@ -240,6 +240,35 @@ namespace visage {
     void setVertexData(Vertex* vertices) const { setPrimitiveData(vertices); }
   };
 
+  // A Circle drawn only inside a clip circle (canvas setCircleClip). The clip is stored relative to the shape's
+  // centre, so the shape can be batched and packed anywhere in a layer.
+  struct ClippedCircle : Primitive<ComplexShapeVertex> {
+    VISAGE_CREATE_BATCH_ID
+    static const EmbeddedFile& vertexShader();
+    static const EmbeddedFile& fragmentShader();
+
+    ClippedCircle(const ClampBounds& clamp, const PackedBrush* brush, float x, float y, float width,
+                  float clip_x, float clip_y, float clip_radius) :
+        Primitive(batchId(), clamp, brush, x, y, width, width), clip_x(clip_x), clip_y(clip_y),
+        clip_radius(clip_radius) { }
+
+    void setVertexData(Vertex* vertices) const {
+      setPrimitiveData(vertices);
+      for (int v = 0; v < kVerticesPerQuad; ++v) {
+        vertices[v].value1 = clip_x - (x + 0.5f * width);
+        vertices[v].value2 = clip_y - (y + 0.5f * height);
+        vertices[v].value3 = clip_radius;
+        vertices[v].value4 = 0.0f;
+        vertices[v].value5 = 0.0f;
+        vertices[v].value6 = 0.0f;
+      }
+    }
+
+    float clip_x = 0.0f;
+    float clip_y = 0.0f;
+    float clip_radius = 0.0f;
+  };
+
   struct Squircle : Primitive<> {
     VISAGE_CREATE_BATCH_ID
     static const EmbeddedFile& vertexShader();

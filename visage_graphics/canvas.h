@@ -136,23 +136,30 @@ namespace visage {
 
     template<typename T1, typename T2, typename T3>
     void circle(const T1& x, const T2& y, const T3& width) {
-      addShape(Circle(state_.clamp, state_.brush, state_.x + pixels(x), state_.y + pixels(y),
-                      pixels(width)));
+      addCircle(pixels(x), pixels(y), pixels(width), kFullThickness, 1.0f);
     }
 
     template<typename T1, typename T2, typename T3, typename T4>
     void fadeCircle(const T1& x, const T2& y, const T3& width, const T4& pixel_width) {
-      Circle circle(state_.clamp, state_.brush, state_.x + pixels(x), state_.y + pixels(y), pixels(width));
-      circle.pixel_width = pixels(pixel_width);
-      addShape(circle);
+      addCircle(pixels(x), pixels(y), pixels(width), kFullThickness,
+                pixels(pixel_width));
     }
 
     template<typename T1, typename T2, typename T3, typename T4>
     void ring(const T1& x, const T2& y, const T3& width, const T4& thickness) {
-      Circle circle(state_.clamp, state_.brush, state_.x + pixels(x), state_.y + pixels(y), pixels(width));
-      circle.thickness = pixels(thickness);
-      addShape(circle);
+      addCircle(pixels(x), pixels(y), pixels(width), pixels(thickness), 1.0f);
     }
+
+    // Circles, soft circles and rings drawn after this are seen only inside the given circle (centre and radius in
+    // the same units and position as the shapes), with an anti-aliased edge, until clearCircleClip().
+    template<typename T1, typename T2, typename T3>
+    void setCircleClip(const T1& center_x, const T2& center_y, const T3& radius) {
+      circle_clip_ = true;
+      circle_clip_x_ = state_.x + pixels(center_x);
+      circle_clip_y_ = state_.y + pixels(center_y);
+      circle_clip_radius_ = pixels(radius);
+    }
+    void clearCircleClip() { circle_clip_ = false; }
 
     template<typename T1, typename T2, typename T3>
     void squircle(const T1& x, const T2& y, const T3& width, float power = kDefaultSquirclePower) {
@@ -610,6 +617,28 @@ namespace visage {
       state_.current_region->shape_batcher_.addShape(std::move(shape), state_.blend_mode);
     }
 
+    void addCircle(float x, float y, float width, float thickness, float pixel_width) {
+      if (circle_clip_) {
+        // Wholly outside the clip: nothing to draw. Wholly inside: an ordinary circle (cheaper shader).
+        float radius = 0.5f * width;
+        float distance = std::hypot(state_.x + x + radius - circle_clip_x_, state_.y + y + radius - circle_clip_y_);
+        if (distance - radius >= circle_clip_radius_ + 1.0f)
+          return;
+        if (distance + radius > circle_clip_radius_ - 1.0f) {
+          ClippedCircle circle(state_.clamp, state_.brush, state_.x + x, state_.y + y, width, circle_clip_x_,
+                               circle_clip_y_, circle_clip_radius_);
+          circle.thickness = thickness;
+          circle.pixel_width = pixel_width;
+          addShape(circle);
+          return;
+        }
+      }
+      Circle circle(state_.clamp, state_.brush, state_.x + x, state_.y + y, width);
+      circle.thickness = thickness;
+      circle.pixel_width = pixel_width;
+      addShape(circle);
+    }
+
     void addSegment(float a_x, float a_y, float b_x, float b_y, float thickness,
                     bool rounded = false, float pixel_width = 1.0f) {
       if (thickness <= 0.0f)
@@ -826,6 +855,10 @@ namespace visage {
 
     Palette* palette_ = nullptr;
     float dpi_scale_ = 1.0f;
+    bool circle_clip_ = false;
+    float circle_clip_x_ = 0.0f;
+    float circle_clip_y_ = 0.0f;
+    float circle_clip_radius_ = 0.0f;
     double render_time_ = 0.0;
     double delta_time_ = 0.0;
     int render_frame_ = 0;
