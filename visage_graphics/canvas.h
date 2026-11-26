@@ -150,6 +150,12 @@ namespace visage {
       addCircle(pixels(x), pixels(y), pixels(width), pixels(thickness), 1.0f);
     }
 
+    // A ring whose band fades over `fade` on both sides (fs_circle's border term), instead of a one-pixel edge.
+    template<typename T1, typename T2, typename T3, typename T4, typename T5>
+    void fadeRing(const T1& x, const T2& y, const T3& width, const T4& thickness, const T5& fade) {
+      addCircle(pixels(x), pixels(y), pixels(width), pixels(thickness), std::max(1.0f, pixels(fade)));
+    }
+
     // Circles, soft circles and rings drawn after this are seen only inside the given circle (centre and radius in
     // the same units and position as the shapes), with an anti-aliased edge, until clearCircleClip().
     template<typename T1, typename T2, typename T3>
