@@ -149,7 +149,7 @@ namespace visage {
 #if VISAGE_WINDOWS
     std::string platform = platformArgument(Platform::Windows);
     std::string profile = profileArgument(Backend::Dx11, shader_type);
-#elif VISAGE_LINUX
+#elif VISAGE_LINUX || VISAGE_ANDROID
     std::string platform = platformArgument(Platform::Linux);
     std::string profile = profileArgument(Backend::Vulkan, shader_type);
 #elif VISAGE_IOS

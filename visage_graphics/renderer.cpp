@@ -134,7 +134,7 @@ namespace visage {
     bgfx_init.type = bgfx::RendererType::Metal;
     bgfx_init.resolution.width = 1;
     bgfx_init.resolution.height = 1;
-#elif VISAGE_LINUX
+#elif VISAGE_LINUX || VISAGE_ANDROID
     bgfx_init.type = bgfx::RendererType::Vulkan;
 #elif VISAGE_EMSCRIPTEN
     bgfx_init.type = bgfx::RendererType::OpenGLES;
